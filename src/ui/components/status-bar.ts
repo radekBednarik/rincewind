@@ -9,6 +9,9 @@ const COLORS = {
 	error: "#f7768e",
 };
 
+const SPINNER_FRAMES = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
+const SPINNER_INTERVAL_MS = 100;
+
 export const createStatusBar = (
 	renderer: CliRenderer,
 	countryCount: number,
@@ -39,12 +42,29 @@ export const createStatusBar = (
 	bar.add(leftText);
 	bar.add(rightText);
 
+	let spinnerTimer: ReturnType<typeof setInterval> | null = null;
+	let spinnerFrame = 0;
+
+	const stopSpinner = () => {
+		if (spinnerTimer !== null) {
+			clearInterval(spinnerTimer);
+			spinnerTimer = null;
+		}
+	};
+
 	const setSyncing = () => {
-		leftText.content = `Countries: ${countryCount}  |  Syncing...`;
+		stopSpinner();
+		spinnerFrame = 0;
 		leftText.fg = COLORS.syncing;
+		spinnerTimer = setInterval(() => {
+			const frame = SPINNER_FRAMES[spinnerFrame % SPINNER_FRAMES.length];
+			leftText.content = `${frame}  Fetching...`;
+			spinnerFrame++;
+		}, SPINNER_INTERVAL_MS);
 	};
 
 	const setSynced = (lastSyncAt: number, errorCount: number) => {
+		stopSpinner();
 		const time = new Date(lastSyncAt).toLocaleTimeString();
 		const errPart = errorCount > 0 ? `  Errors: ${errorCount}` : "";
 		leftText.content = `Countries: ${countryCount}  |  Last sync: ${time}${errPart}`;
@@ -52,6 +72,7 @@ export const createStatusBar = (
 	};
 
 	const setMessage = (msg: string) => {
+		stopSpinner();
 		leftText.content = msg;
 		leftText.fg = COLORS.text;
 	};
