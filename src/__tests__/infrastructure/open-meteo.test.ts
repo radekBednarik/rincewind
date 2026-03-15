@@ -156,10 +156,22 @@ describe("fetchCurrentAndForecast", () => {
 	});
 
 	it("throws on a non-200 HTTP response, including the status code", async () => {
-		mockFetchError(429, "rate limited");
-		await expect(fetchCurrentAndForecast("DE", 52.5, 13.4)).rejects.toThrow(
-			"Open-Meteo error 429",
+		// Return a fresh Response on every call so the body can be read after retries.
+		// Mock Bun.sleep to a no-op so the exponential backoff doesn't slow the test.
+		const originalSleep = Bun.sleep;
+		Bun.sleep = mock(() => Promise.resolve()) as typeof Bun.sleep;
+		setFetch(
+			mock(() =>
+				Promise.resolve(new Response("rate limited", { status: 429 })),
+			),
 		);
+		try {
+			await expect(fetchCurrentAndForecast("DE", 52.5, 13.4)).rejects.toThrow(
+				"Open-Meteo error 429",
+			);
+		} finally {
+			Bun.sleep = originalSleep;
+		}
 	});
 
 	it("throws on 500 even when the response body cannot be read", async () => {

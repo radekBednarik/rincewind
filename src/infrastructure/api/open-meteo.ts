@@ -7,6 +7,9 @@ import type {
 const FORECAST_BASE = "https://api.open-meteo.com/v1/forecast";
 const ARCHIVE_BASE = "https://archive-api.open-meteo.com/v1/archive";
 
+const MAX_RETRIES = 3;
+const RETRY_BASE_MS = 1000;
+
 interface ForecastResponse {
 	current: {
 		time: string;
@@ -35,8 +38,13 @@ interface ArchiveResponse {
 	};
 }
 
-const getJson = async <T>(url: string): Promise<T> => {
+const getJson = async <T>(url: string, attempt = 0): Promise<T> => {
 	const resp = await fetch(url);
+	if (resp.status === 429 && attempt < MAX_RETRIES) {
+		const delay = RETRY_BASE_MS * 2 ** attempt;
+		await Bun.sleep(delay);
+		return getJson<T>(url, attempt + 1);
+	}
 	if (!resp.ok) {
 		const body = await resp.text().catch(() => "");
 		throw new Error(`Open-Meteo error ${resp.status}: ${body}`);

@@ -5,7 +5,8 @@ import { forecastRepo } from "../infrastructure/database/forecast-repo.ts";
 import { weatherRepo } from "../infrastructure/database/weather-repo.ts";
 
 const HOUR_MS = 60 * 60 * 1000;
-const CONCURRENCY = 10;
+const CONCURRENCY = 3;
+const BATCH_DELAY_MS = 500;
 
 export interface SyncError {
 	timestamp: number;
@@ -20,6 +21,9 @@ interface CollectorState {
 	errors: SyncError[];
 }
 
+const sleep = (ms: number) =>
+	new Promise<void>((resolve) => setTimeout(resolve, ms));
+
 const runBatch = async <T>(
 	items: T[],
 	concurrency: number,
@@ -28,6 +32,9 @@ const runBatch = async <T>(
 	for (let i = 0; i < items.length; i += concurrency) {
 		const batch = items.slice(i, i + concurrency);
 		await Promise.allSettled(batch.map(fn));
+		if (i + concurrency < items.length) {
+			await sleep(BATCH_DELAY_MS);
+		}
 	}
 };
 
