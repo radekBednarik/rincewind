@@ -1,7 +1,7 @@
-import { Database } from "bun:sqlite"
+import { Database } from "bun:sqlite";
 
 export const createSchema = (db: Database): void => {
-  db.exec(`
+	db.exec(`
     CREATE TABLE IF NOT EXISTS countries (
       code      TEXT PRIMARY KEY,
       name      TEXT NOT NULL,
@@ -53,13 +53,13 @@ export const createSchema = (db: Database): void => {
       fetched_at      INTEGER NOT NULL,
       UNIQUE(country_code, start_year, end_year)
     );
-  `)
-}
+  `);
+};
 
 export const openDatabase = (path: string): Database => {
-  const db = new Database(path, { create: true })
-  db.exec("PRAGMA journal_mode = WAL;")
-  db.exec("PRAGMA foreign_keys = ON;")
-  createSchema(db)
-  return db
-}
+	const db = new Database(path, { create: true });
+	db.exec("PRAGMA journal_mode = WAL;");
+	db.exec("PRAGMA foreign_keys = ON;");
+	createSchema(db);
+	return db;
+};
