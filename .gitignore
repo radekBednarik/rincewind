@@ -1,0 +1,5 @@
+node_modules/
+dist/
+weather.db
+*.db-shm
+*.db-wal
