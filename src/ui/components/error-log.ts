@@ -47,7 +47,7 @@ export const createErrorLog = (renderer: CliRenderer) => {
 
 	const hint = new TextRenderable(renderer, {
 		id: "error-log-hint",
-		content: "  Press E to close",
+		content: "  Press Ctrl+E to close",
 		fg: COLORS.hint,
 		height: 1,
 		marginBottom: 1,

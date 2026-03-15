@@ -162,8 +162,8 @@ export const createApp = (
 			setFocus(focusIndex + (key.shift ? -1 : 1));
 			return;
 		}
-		// E toggles the error log overlay
-		if (key.name === "e" || key.sequence === "e") {
+		// Ctrl+E toggles the error log overlay
+		if (key.ctrl && key.name === "e") {
 			errorLog.toggle();
 			return;
 		}
