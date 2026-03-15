@@ -7,10 +7,17 @@ import { weatherRepo } from "../infrastructure/database/weather-repo.ts";
 const HOUR_MS = 60 * 60 * 1000;
 const CONCURRENCY = 10;
 
+export interface SyncError {
+	timestamp: number;
+	countryCode: string;
+	countryName: string;
+	message: string;
+}
+
 interface CollectorState {
 	lastSyncAt: number | null;
 	syncing: boolean;
-	errorCount: number;
+	errors: SyncError[];
 }
 
 const runBatch = async <T>(
@@ -35,7 +42,7 @@ export const createCollector = (
 	const state: CollectorState = {
 		lastSyncAt: null,
 		syncing: false,
-		errorCount: 0,
+		errors: [],
 	};
 
 	const runSync = async (): Promise<void> => {
@@ -54,8 +61,13 @@ export const createCollector = (
 				);
 				readings.insert(reading);
 				forecasts.replaceForCountry(country.code, forecast);
-			} catch {
-				state.errorCount++;
+			} catch (err) {
+				state.errors.push({
+					timestamp: Date.now(),
+					countryCode: country.code,
+					countryName: country.name,
+					message: err instanceof Error ? err.message : String(err),
+				});
 			}
 		});
 

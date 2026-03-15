@@ -7,6 +7,7 @@ import {
 } from "@opentui/core";
 import type { CollectorState } from "../application/collector.ts";
 import type { WeatherService } from "../application/weather-service.ts";
+import { createErrorLog } from "./components/error-log.ts";
 import { createStatusBar } from "./components/status-bar.ts";
 import {
 	type AggregateView,
@@ -100,6 +101,10 @@ export const createApp = (
 
 	renderer.root.add(root);
 
+	// Error log overlay — sits above everything else
+	const errorLog = createErrorLog(renderer);
+	renderer.root.add(errorLog.overlay);
+
 	// Active view tracking
 	type ViewKey = "current" | "forecast" | "aggregates";
 	let activeViewKey: ViewKey = "current";
@@ -157,6 +162,11 @@ export const createApp = (
 			setFocus(focusIndex + (key.shift ? -1 : 1));
 			return;
 		}
+		// E toggles the error log overlay
+		if (key.name === "e" || key.sequence === "e") {
+			errorLog.toggle();
+			return;
+		}
 		// F1/F2/F3 direct tab jump
 		if (key.name === "f1") {
 			tabBar.setSelectedIndex(0);
@@ -181,8 +191,9 @@ export const createApp = (
 			return;
 		}
 		if (state.lastSyncAt) {
-			statusBar.setSynced(state.lastSyncAt, state.errorCount);
+			statusBar.setSynced(state.lastSyncAt, state.errors.length);
 		}
+		errorLog.update(state.errors);
 	};
 
 	// Initial focus

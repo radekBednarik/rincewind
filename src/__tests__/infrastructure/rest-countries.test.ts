@@ -14,10 +14,13 @@ type Entry = {
 	latlng?: [number, number];
 };
 
+// biome-ignore lint/suspicious/noExplicitAny: test-only fetch mock
+const setFetch = (fn: any) => {
+	global.fetch = fn as typeof fetch;
+};
+
 const mockFetch = (entries: Entry[]) => {
-	global.fetch = mock(() =>
-		Promise.resolve(new Response(JSON.stringify(entries))),
-	);
+	setFetch(mock(() => Promise.resolve(new Response(JSON.stringify(entries)))));
 };
 
 const DE: Entry = {
@@ -44,8 +47,8 @@ const FR: Entry = {
 
 describe("fetchAllCountries", () => {
 	it("throws when the API returns a non-200 status", async () => {
-		global.fetch = mock(() =>
-			Promise.resolve(new Response("error", { status: 503 })),
+		setFetch(
+			mock(() => Promise.resolve(new Response("error", { status: 503 }))),
 		);
 		await expect(fetchAllCountries()).rejects.toThrow("503");
 	});

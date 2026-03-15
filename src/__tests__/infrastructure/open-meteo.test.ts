@@ -8,17 +8,22 @@ import {
 // Helpers
 // ---------------------------------------------------------------------------
 
+// biome-ignore lint/suspicious/noExplicitAny: test-only fetch mock
+const setFetch = (fn: any) => {
+	global.fetch = fn as typeof fetch;
+};
+
 const mockFetch = (body: unknown, status = 200) => {
 	const response = new Response(JSON.stringify(body), {
 		status,
 		headers: { "Content-Type": "application/json" },
 	});
-	global.fetch = mock(() => Promise.resolve(response));
+	setFetch(mock(() => Promise.resolve(response)));
 };
 
 const mockFetchError = (status: number, text = "bad request") => {
 	const response = new Response(text, { status });
-	global.fetch = mock(() => Promise.resolve(response));
+	setFetch(mock(() => Promise.resolve(response)));
 };
 
 const FORECAST_PAYLOAD = {
@@ -137,10 +142,12 @@ describe("fetchCurrentAndForecast", () => {
 
 	it("includes lat/lon in the request URL", async () => {
 		let capturedUrl = "";
-		global.fetch = mock((url: string) => {
-			capturedUrl = url;
-			return Promise.resolve(new Response(JSON.stringify(FORECAST_PAYLOAD)));
-		});
+		setFetch(
+			mock((url: string) => {
+				capturedUrl = url;
+				return Promise.resolve(new Response(JSON.stringify(FORECAST_PAYLOAD)));
+			}),
+		);
 
 		await fetchCurrentAndForecast("DE", 52.52, 13.41);
 
@@ -159,7 +166,7 @@ describe("fetchCurrentAndForecast", () => {
 		const response = new Response(null, { status: 500 });
 		// biome-ignore lint/suspicious/noExplicitAny: test-only override
 		(response as any).text = () => Promise.reject(new Error("stream error"));
-		global.fetch = mock(() => Promise.resolve(response));
+		setFetch(mock(() => Promise.resolve(response)));
 
 		await expect(fetchCurrentAndForecast("DE", 52.5, 13.4)).rejects.toThrow(
 			"Open-Meteo error 500",
@@ -233,10 +240,12 @@ describe("fetchHistoricalAggregates", () => {
 
 	it("builds the archive URL with correct date range for the given years", async () => {
 		let capturedUrl = "";
-		global.fetch = mock((url: string) => {
-			capturedUrl = url;
-			return Promise.resolve(new Response(JSON.stringify(ARCHIVE_PAYLOAD())));
-		});
+		setFetch(
+			mock((url: string) => {
+				capturedUrl = url;
+				return Promise.resolve(new Response(JSON.stringify(ARCHIVE_PAYLOAD())));
+			}),
+		);
 
 		await fetchHistoricalAggregates("DE", 52.5, 13.4, 1980, 2000);
 

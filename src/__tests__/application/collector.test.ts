@@ -115,7 +115,7 @@ describe("collector.runSync (via start)", () => {
 
 	it("does not re-enter if already syncing (re-entrancy guard)", async () => {
 		// Make the API slow so we can trigger a second sync while the first is running
-		let resolveFirst: () => void;
+		let resolveFirst!: () => void;
 		const firstSyncPromise = new Promise<void>((r) => {
 			resolveFirst = r;
 		});
@@ -145,7 +145,7 @@ describe("collector.runSync (via start)", () => {
 		expect(apiCallCount).toBe(2); // DE + FR, not 4
 	});
 
-	it("increments errorCount for each country fetch that throws, but continues processing others", async () => {
+	it("records one SyncError for each country fetch that throws, but continues processing others", async () => {
 		mockFetchCurrentAndForecast.mockImplementation(async (code) => {
 			if (code === "DE") throw new Error("timeout");
 			return { reading: makeReading(code), forecast: makeForecast(code) };
@@ -156,8 +156,72 @@ describe("collector.runSync (via start)", () => {
 		await new Promise((r) => setTimeout(r, 50));
 		stop();
 
-		expect(collector.getState().errorCount).toBe(1); // only DE failed
+		const { errors } = collector.getState();
+		expect(errors).toHaveLength(1); // only DE failed
 		expect(collector.getState().lastSyncAt).not.toBeNull(); // sync still completed
+	});
+
+	it("captures country name and error message in the SyncError record", async () => {
+		mockFetchCurrentAndForecast.mockImplementation(async (code) => {
+			if (code === "DE") throw new Error("Open-Meteo error 429: rate limited");
+			return { reading: makeReading(code), forecast: makeForecast(code) };
+		});
+
+		const collector = createCollector(db, () => {});
+		const stop = collector.start();
+		await new Promise((r) => setTimeout(r, 50));
+		stop();
+
+		const [err] = collector.getState().errors;
+		expect(err.countryCode).toBe("DE");
+		expect(err.countryName).toBe("Germany");
+		expect(err.message).toBe("Open-Meteo error 429: rate limited");
+		expect(err.timestamp).toBeGreaterThan(0);
+	});
+
+	it("converts non-Error thrown values to a string message", async () => {
+		mockFetchCurrentAndForecast.mockImplementation(async (code) => {
+			if (code === "DE") throw "plain string error";
+			return { reading: makeReading(code), forecast: makeForecast(code) };
+		});
+
+		const collector = createCollector(db, () => {});
+		const stop = collector.start();
+		await new Promise((r) => setTimeout(r, 50));
+		stop();
+
+		expect(collector.getState().errors[0].message).toBe("plain string error");
+	});
+
+	it("records no errors when all fetches succeed", async () => {
+		mockFetchCurrentAndForecast.mockResolvedValue({
+			reading: makeReading(),
+			forecast: makeForecast(),
+		});
+
+		const collector = createCollector(db, () => {});
+		const stop = collector.start();
+		await new Promise((r) => setTimeout(r, 50));
+		stop();
+
+		expect(collector.getState().errors).toHaveLength(0);
+	});
+
+	it("accumulates errors across multiple failed countries in a single sync", async () => {
+		// Both DE and FR fail
+		mockFetchCurrentAndForecast.mockRejectedValue(new Error("network down"));
+
+		const collector = createCollector(db, () => {});
+		const stop = collector.start();
+		await new Promise((r) => setTimeout(r, 50));
+		stop();
+
+		expect(collector.getState().errors).toHaveLength(2);
+		const codes = collector
+			.getState()
+			.errors.map((e) => e.countryCode)
+			.sort();
+		expect(codes).toEqual(["DE", "FR"]);
 	});
 
 	it("calls pruneOldRecords once per sync cycle (not once per country)", async () => {

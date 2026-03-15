@@ -32,7 +32,7 @@ export const createStatusBar = (
 
 	const rightText = new TextRenderable(renderer, {
 		id: "status-right",
-		content: "Tab: next focus  Shift+Tab: prev  Ctrl+C: quit",
+		content: "Tab: focus  Shift+Tab: prev  E: errors  Ctrl+C: quit",
 		fg: COLORS.text,
 	});
 
