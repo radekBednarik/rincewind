@@ -3,3 +3,4 @@ dist/
 weather.db
 *.db-shm
 *.db-wal
+weather-tui
